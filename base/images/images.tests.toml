@@ -1,0 +1,370 @@
+# ============================================================================
+# Image test catalog
+# ============================================================================
+#
+# Single source of truth for all image-runnable test definitions and
+# the named groups that bundle them.
+#
+# Schema:
+#   [tests.X]            : a single unit of testing — one configuration of
+#                          one runner/harness, with framework-specific
+#                          options under [tests.X.<framework>].
+#   [test-groups.X]      : a named bundle of tests an image (or component)
+#                          can reference instead of enumerating members.
+#
+# Image and component associations are NOT defined here. They live with
+# the entity that runs them:
+#   - base/images/images.toml          (tests.tests = [...])
+#   - base/comps/<name>/<name>.comp.toml (tests.tests = [...])
+#
+# Both fields can mix per-test and per-group references:
+#   tests.tests = [{ name = "static-image-checks" }, { group = "x" }]
+#
+# Declarative metadata on [tests.X]:
+#   description           : human-readable summary
+#   type                  : "pytest" | "tmt" | "lisa"
+#   kind                  : "functional" | "performance"
+#   long-running          : boolean; omit unless the test may run for hours
+#   required-capabilities : capability tokens the image must declare
+#
+# ============================================================================
+[sku-groups.multi-sku-amd64]
+description = "Azure x86-64 (Intel/AMD) VM sizes for multi-SKU performance coverage"
+arch = "amd64"
+vm-sizes = [
+  "Standard_D4ds_v5",
+  "Standard_D4s_v5",
+  "Standard_D4ads_v5",
+  "Standard_D64ads_v5",
+  "Standard_DS2_v2",
+  "Standard_DS3_v2",
+  "Standard_DS4_v2",
+  "Standard_DS5_v2",
+  "Standard_E4_v5",
+  "Standard_E4ads_v5",
+  "Standard_F1s",
+  "Standard_F4s_v2",
+  "Standard_F16als_v6",
+  "Standard_B4ms",
+]
+
+[sku-groups.multi-sku-arm64]
+description = "Azure Arm64 (Ampere/Cobalt) VM sizes for multi-SKU performance coverage"
+arch = "arm64"
+vm-sizes = [
+  "Standard_D4ps_v5",
+  "Standard_D16ps_v5",
+  "Standard_D16plds_v5",
+  "Standard_D32plds_v5",
+  "Standard_D64plds_v5",
+  "Standard_D16pls_v6",
+  "Standard_D16plds_v6",
+  "Standard_E16pds_v5",
+  "Standard_B16pls_v2",
+]
+
+# NVMe-capable SKUs (L-series). LISA's Nvme feature requirement auto-schedules
+# the nvme-perf test only on these, so no explicit capability tag is needed.
+[sku-groups.multi-sku-nvme]
+description = "Azure NVMe-capable (L-series) VM sizes for multi-SKU and NVMe performance coverage"
+arch = "amd64"
+vm-sizes = [
+  "Standard_L8s_v3",
+  "Standard_L8s_v2",
+  "Standard_L16s_v4",
+  "Standard_L16as_v3",
+]
+
+# =============================================================================
+# Static image checks (pytest)
+# =============================================================================
+
+# Single shared pytest suite for static (offline) image validation.
+[tests.static-image-checks]
+type        = "pytest"
+description = "Offline image validation (shared + image-specific tests)"
+kind        = "functional"
+
+[tests.static-image-checks.pytest]
+working-dir = "tests"
+install     = "pyproject"
+test-paths  = ["cases/static/"]
+# {capabilities} is substituted by azldev as a comma-separated list of
+# the capabilities set to `true` for the image (e.g.
+# "machine-bootable,systemd,runtime-package-management"). The pytest
+# plugin parses this into a set; @pytest.mark.require_capability("...")
+# tests that don't match are skipped.
+# {properties} is substituted as a JSON object containing the image's
+# string-valued property bag.
+extra-args = [
+    "--image-path", "{image-path}",
+    "--image-name", "{image-name}",
+    "--capabilities", "{capabilities}",
+    "--properties", "{properties}",
+]
+
+# Runtime container tests — validate live container behavior via podman.
+[tests.runtime-container-tests]
+type        = "pytest"
+description = "Runtime container validation (exec into live containers)"
+kind        = "functional"
+required-capabilities = ["container"]
+
+[tests.runtime-container-tests.pytest]
+working-dir = "tests"
+install     = "pyproject"
+test-paths  = ["cases/runtime/"]
+extra-args = [
+    "--image-path", "{image-path}",
+    "--image-name", "{image-name}",
+    "--capabilities", "{capabilities}",
+    "--properties", "{properties}",
+]
+
+# =============================================================================
+# LISA tests
+# =============================================================================
+
+[tests.smoke-test]
+type                  = "lisa"
+description           = "LISA smoke test — fastest PR gate (pinned)"
+kind                  = "functional"
+required-capabilities = ["machine-bootable"]
+[tests.smoke-test.lisa]
+criteria = { testcase-names = ["smoke_test"] }
+
+[tests.functional-core]
+type                  = "lisa"
+description           = "Core functional coverage (LISA priority=1)"
+kind                  = "functional"
+required-capabilities = ["machine-bootable"]
+[tests.functional-core.lisa]
+criteria = { priority = [1] }
+
+[tests.functional-extended]
+type                  = "lisa"
+description           = "Extended functional coverage (LISA priority=2)"
+kind                  = "functional"
+long-running          = true
+required-capabilities = ["machine-bootable"]
+[tests.functional-extended.lisa]
+criteria = { category = "functional", priority = [2] }
+
+[tests.kernel-ltp]
+type                  = "lisa"
+description           = "Kernel LTP (Linux Test Project) suite"
+kind                  = "functional"
+long-running          = true
+required-capabilities = ["machine-bootable"]
+
+[tests.kernel-ltp.lisa]
+criteria = { testcase-names = ["verify_ltp_lite"] }
+
+[tests.xfs-filesystem]
+type                  = "lisa"
+description           = "XFS data-disk filesystem tests (standard + NVMe)"
+kind                  = "functional"
+required-capabilities = ["machine-bootable"]
+
+[tests.xfs-filesystem.lisa]
+criteria = { testcase-names = ["verify_xfs_standard_datadisk", "verify_xfs_nvme_datadisk"] }
+
+[tests.lisa-perf]
+type                  = "lisa"
+description           = "LISA performance test areas (network, nested, nvme, perf_tool, storage)"
+kind                  = "performance"
+long-running          = true
+required-capabilities = ["machine-bootable"]
+[tests.lisa-perf.lisa]
+criteria = [
+  { area = "network",   category = "performance" },
+  { area = "nested",    category = "performance" },
+  { area = "nvme",      category = "performance" },
+  { area = "perf_tool", category = "performance" },
+  { area = "storage",   category = "performance" },
+]
+
+# NVMe disk performance (fio). LISA only schedules it on NVMe-capable SKUs via
+# its Nvme feature requirement, so it is targeted through the multi-sku-nvme
+# sku-group rather than a capability tag.
+[tests.multi-sku-nvme]
+type                  = "lisa"
+description           = "NVMe disk performance (fio) on NVMe-capable SKUs"
+kind                  = "performance"
+long-running          = true
+metrics-enabled       = true
+required-capabilities = ["machine-bootable"]
+
+[tests.multi-sku-nvme.lisa]
+criteria = { area = "nvme", category = "multi_sku" }
+
+[tests.multi-sku-boot]
+type                  = "lisa"
+description           = "Multi-SKU boot performance tests"
+kind                  = "performance"
+long-running          = true
+metrics-enabled       = true
+required-capabilities = ["machine-bootable"]
+
+[tests.multi-sku-boot.lisa]
+criteria = { area = "boot", category = "multi_sku" }
+
+[tests.multi-sku-network]
+type                  = "lisa"
+description           = "Multi-SKU network performance tests"
+kind                  = "performance"
+long-running          = true
+metrics-enabled       = true
+required-capabilities = ["machine-bootable"]
+
+[tests.multi-sku-network.lisa]
+criteria = { area = "network", category = "multi_sku" }
+
+[tests.multi-sku-cpu]
+type                  = "lisa"
+description           = "Multi-SKU CPU performance tests"
+kind                  = "performance"
+long-running          = true
+metrics-enabled       = true
+required-capabilities = ["machine-bootable"]
+
+[tests.multi-sku-cpu.lisa]
+criteria = { area = "cpu", category = "multi_sku" }
+
+[tests.multi-sku-memory]
+type                  = "lisa"
+description           = "Multi-SKU memory performance tests"
+kind                  = "performance"
+long-running          = true
+metrics-enabled       = true
+required-capabilities = ["machine-bootable"]
+
+[tests.multi-sku-memory.lisa]
+criteria = { area = "memory", category = "multi_sku" }
+
+[tests.multi-sku-storage]
+type                  = "lisa"
+description           = "Multi-SKU storage performance tests"
+kind                  = "performance"
+long-running          = true
+metrics-enabled       = true
+required-capabilities = ["machine-bootable"]
+
+[tests.multi-sku-storage.lisa]
+criteria = { area = "storage", category = "multi_sku" }
+
+[tests.vm-extension-agents]
+type                  = "lisa"
+description           = "AZL4 VM agent checks"
+kind                  = "functional"
+long-running          = true
+required-capabilities = ["machine-bootable", "systemd", "runtime-package-management"]
+
+[tests.vm-extension-agents.lisa]
+criteria = { testcase-names = [
+  "verify_azuremonitoragent_linux",
+  "verify_application_health_extension",
+  "verify_azsecpack",
+  "verify_azure_disk_encryption_provisioned",
+  "verify_key_vault_extension",
+  "verify_existing_script_run",
+  "verify_azure_network_watcher",
+  "verify_vmsnapshot_extension",
+  "verify_exclude_disk_support_restore_point",
+  "verify_vm_agent",
+  "verify_metricsextension",
+] }
+
+[tests.lisa-fips]
+type                  = "lisa"
+description           = "LISA FIPS status and enablement tests"
+kind                  = "functional"
+required-capabilities = ["machine-bootable", "fips-enabled"]
+
+[tests.lisa-fips.lisa]
+criteria = { testcase-names = ["verify_azl_fips_status", "verify_fips_enablement"] }
+
+[tests.bvt-metrics]
+type                  = "lisa"
+description           = "BVT-equivalent boot timing and footprint metrics validation"
+kind                  = "functional"
+metrics-enabled       = true
+required-capabilities = ["machine-bootable"]
+
+[tests.bvt-metrics.lisa]
+criteria = { testcase-names = ["verify_bvt_boot_metrics", "verify_bvt_footprint"] }
+
+# ISO validation: installs the ISO and verifies core OS functionality in
+# the guest.
+[tests.iso-validation]
+type                  = "lisa"
+description           = "Validates Azure Linux ISO installation and core OS functionality in the installed system"
+kind                  = "functional"
+long-running          = true
+required-capabilities = ["installer-media"]
+
+[tests.iso-validation.lisa]
+criteria = { testcase-names = ["verify_azurelinux_iso_install", "verify_lkg_iso_docker_container_workflows", "verify_lkg_iso_package_management_dnf", "verify_lkg_iso_dmi_firmware_metadata"] }
+
+# WSL runtime validation: boots the WSL image under WSL2 on a Windows host
+# (nested virtualization) and runs core OS sanity checks.
+[tests.wsl-runtime-validation]
+type                  = "lisa"
+description           = "Validates the Azure Linux WSL image installs and boots under WSL2 with core OS sanity checks"
+kind                  = "functional"
+required-capabilities = ["wsl"]
+
+[tests.wsl-runtime-validation.lisa]
+criteria = { testcase-names = ["verify_azurelinux_wsl_sanity"] }
+
+# ---- VM base test groups -------------------------------------------------
+
+# Functional coverage applicable to a VM-shaped Azure Linux image.
+[test-groups.vm-base-functional]
+description = "Functional coverage for VM base images"
+tests = [
+  { name = "smoke-test" },
+  { name = "functional-core" },
+  { name = "functional-extended" },
+  { name = "kernel-ltp" },
+  { name = "xfs-filesystem" },
+  { name = "bvt-metrics" },
+]
+
+[test-groups.vm-extension-tests]
+description = "AZL4 VM agent validation with explicit testcase names"
+tests = [
+  { name = "vm-extension-agents" },
+]
+
+# Performance-oriented coverage. Kept as a separate group because
+# performance runs typically have a different cadence and budget than
+# functional runs, and consumers may want to opt in independently.
+[test-groups.vm-base-performance]
+description = "Performance coverage for VM base images"
+tests = [
+  { name = "lisa-perf" },
+]
+
+[test-groups.multi-sku-tests]
+description = "Multi-SKU performance coverage across all benchmark areas"
+tests = [
+  { name = "multi-sku-boot" },
+  { name = "multi-sku-network" },
+  { name = "multi-sku-cpu" },
+  { name = "multi-sku-memory" },
+  { name = "multi-sku-storage" },
+]
+
+# Same coverage as multi-sku-tests plus nvme-perf, for the NVMe-capable
+# (multi-sku-nvme) SKU group. Test-groups cannot nest, so members are listed.
+[test-groups.multi-sku-nvme-tests]
+description = "Multi-SKU coverage plus NVMe performance for NVMe-capable SKUs"
+tests = [
+  { name = "multi-sku-boot" },
+  { name = "multi-sku-network" },
+  { name = "multi-sku-cpu" },
+  { name = "multi-sku-memory" },
+  { name = "multi-sku-storage" },
+  { name = "multi-sku-nvme" },
+]

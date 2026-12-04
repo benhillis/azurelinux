@@ -3,6 +3,54 @@
     "name": "default",
     "kernel_configs": [
       {
+        "name": "CONFIG_BT",
+        "values": [
+          { "architecture": "x86_64", "value": "n" },
+          { "architecture": "arm64", "value": "n" }
+        ],
+        "justification": "Keep Bluetooth disabled on both Azure Linux kernel architectures."
+      },
+      {
+        "name": "CONFIG_WLAN_VENDOR_INTEL",
+        "values": [
+          { "architecture": "x86_64", "value": "n" },
+          { "architecture": "arm64", "value": "n" }
+        ],
+        "justification": "Keep Intel Wi-Fi disabled on both Azure Linux kernel architectures."
+      },
+      {
+        "name": "CONFIG_WLAN",
+        "values": [
+          { "architecture": "x86_64", "value": "n" },
+          { "architecture": "arm64", "value": "n" }
+        ],
+        "justification": "Keep WLAN drivers disabled on both Azure Linux kernel architectures."
+      },
+      {
+        "name": "CONFIG_USB_VIDEO_CLASS",
+        "values": [
+          { "architecture": "x86_64", "value": "n" },
+          { "architecture": "arm64", "value": "n" }
+        ],
+        "justification": "Keep USB webcams disabled on both Azure Linux kernel architectures."
+      },
+      {
+        "name": "CONFIG_ACPI_AC",
+        "values": [
+          { "architecture": "x86_64", "value": "n" },
+          { "architecture": "arm64", "value": "n" }
+        ],
+        "justification": "Keep laptop AC adapters disabled on both Azure Linux kernel architectures."
+      },
+      {
+        "name": "CONFIG_ACPI_BATTERY",
+        "values": [
+          { "architecture": "x86_64", "value": "n" },
+          { "architecture": "arm64", "value": "n" }
+        ],
+        "justification": "Keep laptop batteries disabled on both Azure Linux kernel architectures."
+      },
+      {
         "name": "CONFIG_AMD_MEM_ENCRYPT",
         "values": [
           {
@@ -41,6 +89,14 @@
         "justification": "Enable Aquantia AQtion ethernet driver kernel configs - PR: https://github.com/microsoft/azurelinux/pull/14638"
       },
       {
+        "name": "CONFIG_OBJTOOL_WERROR",
+        "values": [
+          { "architecture": "x86_64", "value": "n" },
+          { "architecture": "arm64", "value": "n" }
+        ],
+        "justification": "Do not treat objtool warnings as fatal on x86_64 or arm64; warnings from external modules should not fail the kernel build."
+      },
+      {
         "name": "CONFIG_ARCH_HAS_CPU_FINALIZE_INIT",
         "values": [
           {
@@ -69,6 +125,16 @@
           }
         ],
         "justification": "Needed for kernel upgrade 5.15.123.1 - PR: https://github.com/microsoft/azurelinux/pull/5916"
+      },
+      {
+        "name": "CONFIG_ARM64_ERRATUM_4118414",
+        "values": [
+          {
+            "architecture": "arm64",
+            "value": "y"
+          }
+        ],
+        "justification": "Mitigation for CVE-2025-10263 (completion of affected memory accesses may be observed out of order on affected Arm cores) - https://nvd.nist.gov/vuln/detail/CVE-2025-10263"
       },
       {
         "name": "CONFIG_ARM64_WORKAROUND_TSB_FLUSH_FAILURE",
@@ -321,6 +387,20 @@
         "justification": "Needed to see early logging in serial console - PR: https://github.com/microsoft/azurelinux/pull/6888"
       },
       {
+        "name": "CONFIG_CRAMFS",
+        "values": [
+          {
+            "architecture": "x86_64",
+            "value": "n"
+          },
+          {
+            "architecture": "arm64",
+            "value": "n"
+          }
+        ],
+        "justification": "Ensure cramfs kernel module is not available - https://dev.azure.com/mariner-org/mariner/_workitems/edit/22846"
+      },
+      {
         "name": "CONFIG_CRYPTO",
         "values": [
           {
@@ -349,6 +429,20 @@
         "justification": "https://dev.azure.com/mariner-org/mariner/_workitems/edit/22294"
       },
       {
+        "name": "CONFIG_CRYPTO_AES_NI_INTEL",
+        "values": [
+          { "architecture": "x86_64", "value": "y" }
+        ],
+        "justification": "Build the x86 AES-NI implementation into the kernel so it is available before /init for FIPS self-tests."
+      },
+      {
+        "name": "CONFIG_CRYPTO_AES_ARM64_CE_BLK",
+        "values": [
+          { "architecture": "arm64", "value": "y" }
+        ],
+        "justification": "Build the ARM64 Crypto Extensions AES implementation into the kernel so it is available before /init for FIPS self-tests."
+      },
+      {
         "name": "CONFIG_CRYPTO_ANSI_CPRNG",
         "values": [
           {
@@ -363,18 +457,28 @@
         "justification": "https://dev.azure.com/mariner-org/mariner/_workitems/edit/22294"
       },
       {
-        "name": "CONFIG_CRYPTO_ARC4",
+        "name": "CONFIG_CRYPTO_AUTHENC",
         "values": [
-          {
-            "architecture": "x86_64",
-            "value": "m"
-          },
-          {
-            "architecture": "arm64",
-            "value": "m"
-          }
+          { "architecture": "x86_64", "value": "y" },
+          { "architecture": "arm64", "value": "y" }
         ],
-        "justification": "https://dev.azure.com/mariner-org/mariner/_workitems/edit/22294"
+        "justification": "Build authenticated encryption support into both Azure Linux kernel architectures for FIPS."
+      },
+      {
+        "name": "CONFIG_CRYPTO_CCM",
+        "values": [
+          { "architecture": "x86_64", "value": "y" },
+          { "architecture": "arm64", "value": "y" }
+        ],
+        "justification": "Build CCM authenticated encryption into both Azure Linux kernel architectures for FIPS."
+      },
+      {
+        "name": "CONFIG_CRYPTO_CMAC",
+        "values": [
+          { "architecture": "x86_64", "value": "y" },
+          { "architecture": "arm64", "value": "y" }
+        ],
+        "justification": "Build CMAC authentication into both Azure Linux kernel architectures for FIPS."
       },
       {
         "name": "CONFIG_CRYPTO_CTR",
@@ -389,6 +493,14 @@
           }
         ],
         "justification": "https://dev.azure.com/mariner-org/mariner/_workitems/edit/22294"
+      },
+      {
+        "name": "CONFIG_CRYPTO_CRYPTD",
+        "values": [
+          { "architecture": "x86_64", "value": "y" },
+          { "architecture": "arm64", "value": "y" }
+        ],
+        "justification": "Build the cryptd helper into the kernel on both architectures so it is available before /init for FIPS self-tests."
       },
       {
         "name": "CONFIG_CRYPTO_DEV_BCM_SPU",
@@ -469,6 +581,20 @@
             }
           ],
           "justification": "https://dev.azure.com/mariner-org/mariner/_workitems/edit/22294"
+        },
+        {
+          "name": "CONFIG_CRYPTO_GHASH_CLMUL_NI_INTEL",
+          "values": [
+            { "architecture": "x86_64", "value": "y" }
+          ],
+          "justification": "Build the x86 CLMUL GHASH implementation into the kernel so it is available before /init for FIPS self-tests."
+        },
+        {
+          "name": "CONFIG_CRYPTO_GHASH_ARM64_CE",
+          "values": [
+            { "architecture": "arm64", "value": "y" }
+          ],
+          "justification": "Build the ARM64 Crypto Extensions GHASH implementation into the kernel so it is available before /init for FIPS self-tests."
         },
         {
           "name": "CONFIG_CRYPTO_JITTERENTROPY",
@@ -583,6 +709,14 @@
         "justification": "kernel: update to 5.15.2.1 - PR: https://github.com/microsoft/azurelinux/pull/1932"
       },
       {
+        "name": "CONFIG_CRYPTO_ECRDSA",
+        "values": [
+          { "architecture": "x86_64", "value": "n" },
+          { "architecture": "arm64", "value": "n" }
+        ],
+        "justification": "Keep ECRDSA disabled on both Azure Linux kernel architectures for FIPS."
+      },
+      {
         "name": "CONFIG_CRYPTO_RNG_DEFAULT",
         "values": [
           {
@@ -651,6 +785,68 @@
           }
         ],
         "justification": "https://dev.azure.com/mariner-org/mariner/_workitems/edit/22294"
+      },
+      {
+        "name": "CONFIG_CRYPTO_USER",
+        "values": [
+          { "architecture": "x86_64", "value": "y" },
+          { "architecture": "arm64", "value": "y" }
+        ],
+        "justification": "Build the crypto userspace configuration interface into both Azure Linux kernel architectures for FIPS."
+      },
+      {
+        "name": "CONFIG_CRYPTO_USER_API",
+        "values": [
+          { "architecture": "x86_64", "value": "y" },
+          { "architecture": "arm64", "value": "y" }
+        ],
+        "justification": "Build the crypto userspace API into both Azure Linux kernel architectures for FIPS."
+      },
+      {
+        "name": "CONFIG_CRYPTO_USER_API_AEAD",
+        "values": [
+          { "architecture": "x86_64", "value": "y" },
+          { "architecture": "arm64", "value": "y" }
+        ],
+        "justification": "Build the userspace AEAD API into both Azure Linux kernel architectures for FIPS."
+      },
+      {
+        "name": "CONFIG_CRYPTO_USER_API_HASH",
+        "values": [
+          { "architecture": "x86_64", "value": "y" },
+          { "architecture": "arm64", "value": "y" }
+        ],
+        "justification": "Build the userspace hash API into both Azure Linux kernel architectures for FIPS."
+      },
+      {
+        "name": "CONFIG_CRYPTO_USER_API_RNG",
+        "values": [
+          { "architecture": "x86_64", "value": "y" },
+          { "architecture": "arm64", "value": "y" }
+        ],
+        "justification": "Build the userspace random number generation API into both Azure Linux kernel architectures for FIPS."
+      },
+      {
+        "name": "CONFIG_CRYPTO_USER_API_SKCIPHER",
+        "values": [
+          { "architecture": "x86_64", "value": "y" },
+          { "architecture": "arm64", "value": "y" }
+        ],
+        "justification": "Build the userspace symmetric cipher API into both Azure Linux kernel architectures for FIPS."
+      },
+      {
+        "name": "CONFIG_CRYPTO_XXHASH",
+        "values": [
+          {
+            "architecture": "x86_64",
+            "value": "n"
+          },
+          {
+            "architecture": "arm64",
+            "value": "n"
+          }
+        ],
+        "justification": "Remove xxhash64 from the Crypto API - https://dev.azure.com/mariner-org/mariner/_workitems/edit/23422"
       },
       {
         "name": "CONFIG_CUSE",
@@ -1032,6 +1228,10 @@
           {
             "architecture": "x86_64",
             "value": "m"
+          },
+          {
+            "architecture": "arm64",
+            "value": "m"
           }
         ],
         "justification": "Needed to enable media acceleration - PR: https://github.com/microsoft/azurelinux/pull/3227"
@@ -1051,14 +1251,14 @@
         "values": [
           {
             "architecture": "x86_64",
-            "value": "m"
+            "value": "n"
           },
           {
             "architecture": "arm64",
-            "value": "m"
+            "value": "n"
           }
         ],
-        "justification": "https://microsoft.visualstudio.com/OS/_workitems/edit/56525306"
+        "justification": "Keep CONFIG_DXGKRNL disabled because the current Azure Linux 4.0 kernel source is not yet updated to support enabling it. Long-term retention of para-virtualized GPU support is pending confirmation. Track the decision in https://dev.azure.com/mariner-org/mariner/_workitems/edit/24901"
       },
       {
         "name": "CONFIG_E1000",
@@ -1127,6 +1327,34 @@
         "justification": "https://microsoft.visualstudio.com/OS/_workitems/edit/51595441"
       },
       {
+        "name": "CONFIG_FIREWIRE",
+        "values": [
+          {
+            "architecture": "x86_64",
+            "value": "n"
+          },
+          {
+            "architecture": "arm64",
+            "value": "n"
+          }
+        ],
+        "justification": "Ensure firewire-core kernel module is not available - https://dev.azure.com/mariner-org/mariner/_workitems/edit/22850"
+      },
+      {
+        "name": "CONFIG_FIREWIRE_NOSY",
+        "values": [
+          {
+            "architecture": "x86_64",
+            "value": "n"
+          },
+          {
+            "architecture": "arm64",
+            "value": "n"
+          }
+        ],
+        "justification": "Ensure firewire-core kernel module is not available - https://dev.azure.com/mariner-org/mariner/_workitems/edit/22850"
+      },
+      {
         "name": "CONFIG_FPGA_DFL_AFU",
         "values": [
           {
@@ -1183,6 +1411,34 @@
           }
         ],
         "justification": "Needed for Mellanox DPUs - PR: https://github.com/microsoft/azurelinux/pull/5896"
+      },
+      {
+        "name": "CONFIG_HFSPLUS_FS",
+        "values": [
+          {
+            "architecture": "x86_64",
+            "value": "n"
+          },
+          {
+            "architecture": "arm64",
+            "value": "n"
+          }
+        ],
+        "justification": "Ensure hfsplus kernel module is not available - https://dev.azure.com/mariner-org/mariner/_workitems/edit/22849"
+      },
+      {
+        "name": "CONFIG_HFS_FS",
+        "values": [
+          {
+            "architecture": "x86_64",
+            "value": "n"
+          },
+          {
+            "architecture": "arm64",
+            "value": "n"
+          }
+        ],
+        "justification": "Ensure hfs kernel module is not available - https://dev.azure.com/mariner-org/mariner/_workitems/edit/22848"
       },
       {
         "name": "CONFIG_HIBERNATION",
@@ -1735,20 +1991,6 @@
           }
         ],
         "justification": "Needed for HCI scenarios - PR: https://github.com/microsoft/azurelinux/pull/7468"
-      },
-      {
-        "name": "CONFIG_MCTP",
-        "values": [
-          {
-            "architecture": "x86_64",
-            "value": "n"
-          },
-          {
-            "architecture": "arm64",
-            "value": "n"
-          }
-        ],
-        "justification": "Do not enable mctp unless fix for CVE-2023-3439 is present - PR: https://github.com/torvalds/linux/commit/b561275d633bcd8e0e8055ab86f1a13df75a0269"
       },
       {
         "name": "CONFIG_MELLANOX_PLATFORM",
@@ -2771,17 +3013,17 @@
         "values": [
           {
             "architecture": "x86_64",
-            "value": "y"
+            "value": "n"
           },
           {
             "architecture": "arm64",
-            "value": "y"
+            "value": "n"
           }
         ],
-        "justification": "https://microsoft.visualstudio.com/OS/_workitems/edit/52468301"
+        "justification": "Keep disabled: legacy hiddev userspace interface with no supported server workload; hidraw covers modern HID access."
       },
       {
-        "name": "CONFIG_USB_SERIAL_CH341",
+        "name": "CONFIG_USB_NET_AX88179_178A",
         "values": [
           {
             "architecture": "x86_64",
@@ -2792,7 +3034,49 @@
             "value": "m"
           }
         ],
-        "justification": "https://microsoft.visualstudio.com/OS/_workitems/edit/52468301"
+        "justification": "Enable ASIX AX88179/178A USB Ethernet adapters - Work item: https://dev.azure.com/mariner-org/mariner/_workitems/edit/23845"
+      },
+      {
+        "name": "CONFIG_USB_NET_CDC_NCM",
+        "values": [
+          {
+            "architecture": "x86_64",
+            "value": "m"
+          },
+          {
+            "architecture": "arm64",
+            "value": "m"
+          }
+        ],
+        "justification": "Enable CDC NCM USB Ethernet adapters - Work item: https://dev.azure.com/mariner-org/mariner/_workitems/edit/23845"
+      },
+      {
+        "name": "CONFIG_USB_SERIAL_CH341",
+        "values": [
+          {
+            "architecture": "x86_64",
+            "value": "n"
+          },
+          {
+            "architecture": "arm64",
+            "value": "n"
+          }
+        ],
+        "justification": "Keep disabled: hobbyist CH341 USB-serial driver"
+      },
+      {
+        "name": "CONFIG_USB_STORAGE",
+        "values": [
+          {
+            "architecture": "x86_64",
+            "value": "m"
+          },
+          {
+            "architecture": "arm64",
+            "value": "m"
+          }
+        ],
+        "justification": "Enable standard USB mass-storage devices - Work item: https://dev.azure.com/mariner-org/mariner/_workitems/edit/23493"
       },
       {
         "name": "CONFIG_USB_TMC",
@@ -2807,6 +3091,20 @@
           }
         ],
         "justification": "https://microsoft.visualstudio.com/OS/_workitems/edit/52967503"
+      },
+      {
+        "name": "CONFIG_USB_UAS",
+        "values": [
+          {
+            "architecture": "x86_64",
+            "value": "m"
+          },
+          {
+            "architecture": "arm64",
+            "value": "m"
+          }
+        ],
+        "justification": "Enable USB Attached SCSI devices - Work item: https://dev.azure.com/mariner-org/mariner/_workitems/edit/23493"
       },
       {
         "name": "CONFIG_USER_EVENTS",
@@ -2879,6 +3177,20 @@
           }
         ],
         "justification": "Needed to see logs in Azure serial console - PR: https://github.com/microsoft/azurelinux/pull/3264"
+      },
+      {
+        "name": "CONFIG_VXFS_FS",
+        "values": [
+          {
+            "architecture": "x86_64",
+            "value": "n"
+          },
+          {
+            "architecture": "arm64",
+            "value": "n"
+          }
+        ],
+        "justification": "Ensure freevxfs kernel module is not available - https://dev.azure.com/mariner-org/mariner/_workitems/edit/22847"
       },
       {
         "name": "CONFIG_WIREGUARD",
@@ -3015,6 +3327,20 @@
       "name": "kernel",
       "kernel_configs": [
         {
+          "name": "CONFIG_DEBUG_VFS",
+          "values": [
+            {
+              "architecture": "x86_64",
+              "value": "n"
+            },
+            {
+              "architecture": "arm64",
+              "value": "n"
+            }
+          ],
+          "justification": "Keep VFS debugging disabled in the production kernel on both architectures to improve boot performance and reduce unnecessary logging."
+        },
+        {
           "name": "CONFIG_ACPI_APEI_GHES",
           "values": [
             {
@@ -3023,6 +3349,16 @@
             }
           ],
           "justification": "Enable firmware-first hardware error reporting through ACPI APEI GHES on x86_64 - Work item: https://microsoft.visualstudio.com/OS/_workitems/edit/63295066"
+        },
+        {
+          "name": "CONFIG_USB_NET_RNDIS_HOST",
+          "values": [
+            {
+              "architecture": "x86_64",
+              "value": "m"
+            }
+          ],
+          "justification": "https://microsoft.visualstudio.com/OS/_workitems/edit/62487471"
         },
         {
           "name": "CONFIG_DRM_ACCEL_IVPU",
@@ -3053,20 +3389,6 @@
           "justification": "kernel: Enable CONFIG_SQUASHFS_ZSTD and CONFIG_FW_CFG_SYSFS - PR: https://github.com/microsoft/azurelinux/pull/15612"
         },
         {
-          "name": "CONFIG_HSA_AMD_SVM",
-          "values": [
-            {
-              "architecture": "x86_64",
-              "value": "n"
-            },
-            {
-              "architecture": "arm64",
-              "value": "y"
-            }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
           "name": "CONFIG_NUMA_BALANCING",
           "values": [
             {
@@ -3095,14 +3417,70 @@
           "values": [
             {
               "architecture": "x86_64",
-              "value": "n"
+              "value": "m"
             },
             {
               "architecture": "arm64",
-              "value": "n"
+              "value": "m"
             }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Provide BBRv3 congestion control as an optional module on Azure Linux 4.0"
+        },
+        {
+          "name": "CONFIG_TYPEC",
+          "values": [
+            {
+              "architecture": "x86_64",
+              "value": "m"
+            },
+            {
+              "architecture": "arm64",
+              "value": "m"
+            }
+          ],
+          "justification": "Require USB Type-C and UCSI support on x86_64 and arm64 - PR: https://github.com/microsoft/azurelinux/pull/18300"
+        },
+        {
+          "name": "CONFIG_TYPEC_DP_ALTMODE",
+          "values": [
+            {
+              "architecture": "x86_64",
+              "value": "m"
+            },
+            {
+              "architecture": "arm64",
+              "value": "m"
+            }
+          ],
+          "justification": "Require USB Type-C and UCSI support on x86_64 and arm64 - PR: https://github.com/microsoft/azurelinux/pull/18300"
+        },
+        {
+          "name": "CONFIG_TYPEC_UCSI",
+          "values": [
+            {
+              "architecture": "x86_64",
+              "value": "m"
+            },
+            {
+              "architecture": "arm64",
+              "value": "m"
+            }
+          ],
+          "justification": "Require USB Type-C and UCSI support on x86_64 and arm64 - PR: https://github.com/microsoft/azurelinux/pull/18300"
+        },
+        {
+          "name": "CONFIG_UCSI_ACPI",
+          "values": [
+            {
+              "architecture": "x86_64",
+              "value": "m"
+            },
+            {
+              "architecture": "arm64",
+              "value": "m"
+            }
+          ],
+          "justification": "Require USB Type-C and UCSI support on x86_64 and arm64 - PR: https://github.com/microsoft/azurelinux/pull/18300"
         },
         {
           "name": "CONFIG_UCLAMP_TASK",
@@ -3157,20 +3535,12 @@
           "justification": "https://microsoft.visualstudio.com/OS/_workitems/edit/60759133"
         },
         {
-          "name": "CONFIG_BLK_CGROUP_IOLATENCY",
-          "values": [
-            { "architecture": "x86_64", "value": "n" },
-            { "architecture": "arm64", "value": "n" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
           "name": "CONFIG_CRYPTO_ARC4",
           "values": [
             { "architecture": "x86_64", "value": "n" },
             { "architecture": "arm64", "value": "n" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Disable the obsolete Crypto API ARC4 interface for Azure Linux 4.0 kernels: legacy ARC4 support is intentionally not supported in this configuration, and only the module-level CONFIG_CRYPTO_LIB_ARC4 path remains available for CIFS and PPP MPPE consumers. Non-FIPS Crypto API ARC4 users are intentionally unsupported; see https://dev.azure.com/mariner-org/mariner/_workitems/edit/24896"
         },
         {
           "name": "CONFIG_CRYPTO_DH",
@@ -3178,22 +3548,7 @@
             { "architecture": "x86_64", "value": "y" },
             { "architecture": "arm64", "value": "y" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_CRYPTO_ECDSA",
-          "values": [
-            { "architecture": "x86_64", "value": "m" },
-            { "architecture": "arm64", "value": "m" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_DMI_SYSFS",
-          "values": [
-            { "architecture": "x86_64", "value": "n" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Keep DH enabled for FIPS support; build it into the kernel to support NVMe authentication and keyring Diffie-Hellman operations - https://dev.azure.com/mariner-org/mariner/_workitems/edit/24897"
         },
         {
           "name": "CONFIG_DRM",
@@ -3201,7 +3556,7 @@
             { "architecture": "x86_64", "value": "y" },
             { "architecture": "arm64", "value": "y" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "The earlier modularization in https://github.com/microsoft/azurelinux/pull/10612 supported separating in-tree AMDGPU modules to avoid out-of-tree conflicts; revisit this decision before introducing out-of-tree AMDGPU support. See https://dev.azure.com/mariner-org/mariner/_workitems/edit/24898"
         },
         {
           "name": "CONFIG_DRM_KMS_HELPER",
@@ -3209,36 +3564,7 @@
             { "architecture": "x86_64", "value": "y" },
             { "architecture": "arm64", "value": "y" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_DRM_VGEM",
-          "values": [
-            { "architecture": "x86_64", "value": "n" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_DXGKRNL",
-          "values": [
-            { "architecture": "x86_64", "value": "n" },
-            { "architecture": "arm64", "value": "n" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_HSA_AMD",
-          "values": [
-            { "architecture": "x86_64", "value": "n" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_HSA_AMD_P2P",
-          "values": [
-            { "architecture": "x86_64", "value": "n" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Built-in simpledrm requires built-in DRM KMS helpers. Retain consistently with the DRM disposition in Task 24898. See https://dev.azure.com/mariner-org/mariner/_workitems/edit/24899"
         },
         {
           "name": "CONFIG_IP_VS_DEBUG",
@@ -3253,15 +3579,7 @@
           "values": [
             { "architecture": "x86_64", "value": "m" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_MCTP",
-          "values": [
-            { "architecture": "x86_64", "value": "y" },
-            { "architecture": "arm64", "value": "y" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Retain ISO9660 support as a loadable module. The AZL4 installer's dmsquash-live initramfs build explicitly requests it via the iso9660 alias. Built-in support is not required by the reviewed installer design. See https://dev.azure.com/mariner-org/mariner/_workitems/edit/24903"
         },
         {
           "name": "CONFIG_NFT_DUP_NETDEV",
@@ -3292,7 +3610,7 @@
           "values": [
             { "architecture": "x86_64", "value": "n" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Keep the obsolete conntrack procfs listing disabled; connection tracking and the Netlink interface remain enabled. No supported legacy procfs consumer was identified. Reviewed in https://dev.azure.com/mariner-org/mariner/_workitems/edit/24908."
         },
         {
           "name": "CONFIG_NF_CT_NETLINK_HELPER",
@@ -3311,42 +3629,18 @@
           "justification": "Align kernel 6.18 with its generated configuration"
         },
         {
-          "name": "CONFIG_ROSE",
-          "values": [
-            { "architecture": "x86_64", "value": "m" },
-            { "architecture": "arm64", "value": "m" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_SECURITY_SMACK",
-          "values": [
-            { "architecture": "x86_64", "value": "y" },
-            { "architecture": "arm64", "value": "y" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
           "name": "CONFIG_SEV_GUEST",
           "values": [
             { "architecture": "x86_64", "value": "m" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_SMB_SERVER",
-          "values": [
-            { "architecture": "x86_64", "value": "m" },
-            { "architecture": "arm64", "value": "m" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Keep SEV-SNP guest attestation support enabled as a module; the original requirement discussion permits modular support. See https://dev.azure.com/mariner-org/mariner/_workitems/edit/24911"
         },
         {
           "name": "CONFIG_TDX_GUEST_DRIVER",
           "values": [
             { "architecture": "x86_64", "value": "y" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Keep the TDX guest attestation driver built-in so its interfaces are available without module loading. Modular operation remains supported; built-in is an AZL4 delivery choice, not a kernel dependency. Tracking: https://dev.azure.com/mariner-org/mariner/_workitems/edit/24912"
         },
         {
           "name": "CONFIG_TUN",
@@ -3354,127 +3648,106 @@
             { "architecture": "x86_64", "value": "y" },
             { "architecture": "arm64", "value": "y" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_USB_HIDDEV",
-          "values": [
-            { "architecture": "x86_64", "value": "n" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_USB_SERIAL_CH341",
-          "values": [
-            { "architecture": "x86_64", "value": "n" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_USB_TMC",
-          "values": [
-            { "architecture": "x86_64", "value": "n" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
-        },
-        {
-          "name": "CONFIG_XFS_SUPPORT_V4",
-          "values": [
-            { "architecture": "x86_64", "value": "y" },
-            { "architecture": "arm64", "value": "y" }
-          ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Keep CONFIG_TUN=y for built-in TUN/TAP availability. Reviewed in https://dev.azure.com/mariner-org/mariner/_workitems/edit/24913"
         },
         {
           "name": "CONFIG_ZONE_DMA",
           "values": [
             { "architecture": "x86_64", "value": "y" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Retain current baseline pending reassessment of historical DMA-zone memory usage. Tracking: https://dev.azure.com/mariner-org/mariner/_workitems/edit/24917"
         },
         {
           "name": "CONFIG_ARM_SMMU_QCOM_DEBUG",
           "values": [
             { "architecture": "arm64", "value": "n" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Qualcomm SMMU support remains enabled; additional fault diagnostics are not currently required. Tracking: https://dev.azure.com/mariner-org/mariner/_workitems/edit/24918"
         },
         {
           "name": "CONFIG_DMABUF_MOVE_NOTIFY",
           "values": [
             { "architecture": "arm64", "value": "y" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Keep enabled on ARM64 for dynamic DMA-buf sharing, consistent with the enabled GPU/P2P capability set. The older disabled policy reflected x86-only enablement, not an identified ARM64 restriction. Reviewed in https://dev.azure.com/mariner-org/mariner/_workitems/edit/24920."
         },
         {
           "name": "CONFIG_FPGA_DFL_AFU",
           "values": [
             { "architecture": "arm64", "value": "m" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Retain modular FPGA AFU support; historical CVE report has unresolved reachability concerns. Tracking: https://dev.azure.com/mariner-org/mariner/_workitems/edit/24921"
         },
         {
           "name": "CONFIG_GPIO_MLXBF2",
           "values": [
             { "architecture": "arm64", "value": "m" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Keep BlueField-2 GPIO support modular; no built-in-only requirement was identified. Reviewed in https://dev.azure.com/mariner-org/mariner/_workitems/edit/24922."
         },
         {
           "name": "CONFIG_MMC_DW",
           "values": [
             { "architecture": "arm64", "value": "m" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Keep modular on ARM64, consistent with the modular BlueField storage stack. Root-on-MMC images require the complete driver chain in the initramfs. Reviewed in https://dev.azure.com/mariner-org/mariner/_workitems/edit/24923."
         },
         {
           "name": "CONFIG_MMC_DW_PLTFM",
           "values": [
             { "architecture": "arm64", "value": "m" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Keep modular alongside MMC_DW on ARM64. Root-on-MMC images require the complete driver chain in the initramfs. Reviewed in https://dev.azure.com/mariner-org/mariner/_workitems/edit/24924."
         },
         {
           "name": "CONFIG_PATA_LEGACY",
           "values": [
             { "architecture": "arm64", "value": "m" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Retain modular legacy PATA support, consistent with the reviewed Azure baseline. Tracking: https://dev.azure.com/mariner-org/mariner/_workitems/edit/24925"
+        },
+        {
+          "name": "CONFIG_PCIE_EDR",
+          "values": [
+            { "architecture": "x86_64", "value": "y" },
+            { "architecture": "arm64", "value": "y" }
+          ],
+          "justification": "Enable PCIe Error Disconnect Recovery for Downstream Port Containment on AZL4"
         },
         {
           "name": "CONFIG_PCI_P2PDMA",
           "values": [
             { "architecture": "arm64", "value": "y" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Retain PCI peer-to-peer DMA support, consistent with the reviewed Azure baseline. Tracking: https://dev.azure.com/mariner-org/mariner/_workitems/edit/24926"
         },
         {
           "name": "CONFIG_PHY_RTK_RTD_USB2PHY",
           "values": [
             { "architecture": "arm64", "value": "m" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Retain modular Realtek RTD USB PHY support; replacement drivers are available in 6.18. Tracking: https://dev.azure.com/mariner-org/mariner/_workitems/edit/24927"
         },
         {
           "name": "CONFIG_PHY_RTK_RTD_USB3PHY",
           "values": [
             { "architecture": "arm64", "value": "m" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Retain modular Realtek RTD USB PHY support; replacement drivers are available in 6.18. Tracking: https://dev.azure.com/mariner-org/mariner/_workitems/edit/24928"
         },
         {
           "name": "CONFIG_SENSORS_MLXREG_FAN",
           "values": [
             { "architecture": "arm64", "value": "m" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Keep optional Mellanox switch fan monitoring/control modular on ARM64. The historical disabled setting documented no prohibition; activation requires matching platform devices. Reviewed in https://dev.azure.com/mariner-org/mariner/_workitems/edit/24929."
         },
         {
           "name": "CONFIG_VIRTIO_CONSOLE",
           "values": [
             { "architecture": "arm64", "value": "y" }
           ],
-          "justification": "Align kernel 6.18 with its generated configuration"
+          "justification": "Retain built-in virtio console support without a module-loading dependency. Tracking: https://dev.azure.com/mariner-org/mariner/_workitems/edit/24930"
         }
       ]
     },

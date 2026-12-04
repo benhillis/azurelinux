@@ -6,13 +6,15 @@ container) tests, all driven by pytest.
 
 ## How it gets invoked
 
-These tests are wired into `azldev` via the `[test-suites.*]` tables
-in `base/images/images.toml`, and referenced by each image's
-`tests.test-suites`. The standard entry point is:
+These tests are wired into `azldev` via the `[tests.*]` and
+`[test-groups.*]` tables in `base/images/images.tests.toml`, and
+referenced by each image's `tests.tests` in `base/images/images.toml`
+(e.g. `tests.tests = [{ name = "static-image-checks" }, { group = "..." }]`).
+The standard entry point is:
 
 ```bash
-azldev image build vm-base
-azldev image test  vm-base
+azldev image build 1p-vm-base-gen2
+azldev image test  1p-vm-base-gen2
 
 azldev image build container-base
 azldev image test  container-base
@@ -21,22 +23,35 @@ azldev image build wsl
 azldev image test  wsl
 ```
 
-(Most images come in two variants. The canonical/unsuffixed name
-ships `azurelinux-repos` so the resulting OS points at PMC's
-`azurelinux/4.0/beta` repo at runtime; the `-dev` variant ships
-`azurelinux-repos-dev` so the OS points at the azl4-dev blob.
-Distroless container images strip the package manager entirely and
-have only the canonical entry. Append `-dev` to the image name —
-where present — to validate the dev variant.)
+Images with runtime package management ship `azurelinux-repos`, which defines
+the repositories available in the resulting OS. These runtime repositories are
+independent of the package sources used to build the image. Distroless
+container images strip the package manager and do not ship a repository package.
+
+Production Base, Cloud Native, and Microsoft binary repositories are enabled by
+default. All Preview, source, and debuginfo repositories are disabled. Static
+repository checks enforce these defaults on every image with the
+`runtime-package-management` capability; container runtime checks also exercise
+Production package resolution and transactions.
+
+Preview remains available through explicit opt-in, for example:
+
+```bash
+dnf --enable-repo=azurelinux-preview-base install <package>
+```
+
+This enables Preview for that command only; it does not change the persisted
+defaults. Existing systems with locally modified repo files retain their
+configuration because the package uses `%config(noreplace)`.
 
 `azldev` creates a per-suite Python venv, installs this directory's
 `pyproject.toml`, and invokes pytest with the right `--image-path`,
-`--image-name`, and `--capabilities` arguments.
+`--image-name`, `--capabilities`, and `--properties` arguments.
 
 ## Test suites
 
-| Suite | Description | Runs for |
-|-------|-------------|----------|
+| Test | Description | Runs for |
+|------|-------------|----------|
 | `static-image-checks` | Offline filesystem validation — mounts images read-only | All images |
 | `runtime-container-tests` | Live container tests via `podman exec` | Container images |
 
@@ -48,32 +63,37 @@ cd base/images/tests
 # Static tests — VM image
 uv run pytest cases/static/ \
     --image-path /path/to/image.raw \
-    --image-name vm-base \
-    --capabilities machine-bootable,systemd,runtime-package-management
+    --image-name 1p-vm-base-gen2 \
+    --capabilities machine-bootable,systemd,runtime-package-management \
+    --properties '{"openssl-fips-provider":"symcrypt","release-channel":"preview"}'
 
 # Static tests — Container image
 uv run pytest cases/static/ \
     --image-path /path/to/image.oci.tar.xz \
     --image-name container-base \
-    --capabilities container,runtime-package-management
+    --capabilities container,runtime-package-management \
+    --properties '{"openssl-fips-provider":"symcrypt"}'
 
 # Static tests — WSL image (plain rootfs tarball)
 uv run pytest cases/static/ \
     --image-path /path/to/image.wsl \
     --image-name wsl \
-    --capabilities systemd,runtime-package-management
+    --capabilities systemd,runtime-package-management \
+    --properties '{"openssl-fips-provider":"symcrypt"}'
 
 # Runtime tests — Container image (requires podman)
 uv run pytest cases/runtime/ \
     --image-path /path/to/image.oci.tar.xz \
     --image-name container-base \
-    --capabilities container,runtime-package-management
+    --capabilities container,runtime-package-management \
+    --properties '{"openssl-fips-provider":"symcrypt"}'
 
 # Runtime tests — from a registry reference
 uv run pytest cases/runtime/ \
-    --image-ref mcr.microsoft.com/azurelinux/base/core:4.0 \
+    --image-ref mcr.microsoft.com/azurelinux/core:4 \
     --image-name container-base \
-    --capabilities container,runtime-package-management
+    --capabilities container,runtime-package-management \
+    --properties '{"openssl-fips-provider":"symcrypt"}'
 ```
 
 Test selection follows standard pytest positional arguments. Tests
@@ -112,7 +132,8 @@ needed for the current `--image-type` is missing.
 
 ```
 base/images/
-├── images.toml                          # Image registry + test-suite wiring
+├── images.toml                          # Image registry + tests.tests wiring
+├── images.tests.toml                    # [tests.*] / [test-groups.*] catalog
 └── tests/
     ├── pyproject.toml                   # uv project: pytest + python-on-whales deps
     ├── conftest.py                      # Session fixtures (static + runtime)
@@ -129,9 +150,8 @@ base/images/
         │   ├── test_os_release.py       # Shared: /etc/os-release
         │   ├── test_oci_config.py       # Shared (container): OCI Config.User unset
         │   ├── test_packages.py         # Shared: rpm-db checks (capability-gated)
-        │   ├── vm-base/                 # VM-specific static tests
-        │   │   ├── test_kernel.py
-        │   │   └── test_partitions.py
+        │   ├── test_kernel.py           # Shared: kernel modules/config (require_capability("machine-bootable"))
+        │   ├── test_partitions.py       # Shared: partition layout (require_capability("machine-bootable"))
         │   └── container-base/          # Container-specific static tests
         │       └── test_container.py
         └── runtime/                     # Live container tests (via podman exec)
@@ -152,6 +172,7 @@ base/images/
 | `image_name` | session | `str \| None` | From `--image-name` |
 | `image_type` | session | `str` | `"vm"` or `"container"` (explicit / capabilities / extension) |
 | `capabilities` | session | `set[str]` | Parsed `--capabilities` |
+| `properties` | session | `dict[str, str]` | Parsed JSON object from `--properties` |
 | `workdir` | session | `Path` | Working directory for mounts/extractions |
 | `rootfs` | session | `Path` | Mounted/extracted root filesystem |
 | `oci_image_config` | session | `dict[str, object]` | Parsed `skopeo inspect --config` output (use with `@pytest.mark.require_capability("container")`) |
@@ -160,6 +181,7 @@ base/images/
 | `installed_package_sizes` | session | `dict[str, int]` | Installed RPM name → on-disk size in bytes (`rpm --root`, `%{SIZE}`) |
 | `disk_info` | session | `DiskInfo \| None` | VM only |
 | `partition_table` | session | `list[PartitionInfo]` | VM only — auto-skips on containers |
+| `boot_entry_option_lines` | session | `dict[Path, list[str]]` | BLS boot entry path → raw kernel option lines |
 | `podman_client` | session | `DockerClient \| None` | python-on-whales Podman client; None for non-container images |
 | `container_image_ref` | session | `str \| None` | Loaded image ID (cached); None for non-container |
 | `running_container` | function | `ContainerInstance` | Fresh container per test — auto-skips on VMs |
@@ -179,9 +201,8 @@ base/images/
     image family (the plugin applies `@pytest.mark.image("<dir>")`
     during collection — no boilerplate per file or per subdir). The
     directory name is treated as a *family*: an `--image-name` matches
-    the family if it equals the family exactly OR has the form
-    `<family>-<variant>` (so `cases/static/vm-base/` runs for both
-    `vm-base` and `vm-base-dev`).
+    the family if it equals the family exactly or has the form
+    `<family>-<variant>`.
 - **Shared runtime (every container):** add a `cases/runtime/test_<topic>.py`.
     Use `container_exec_shell("...")` for normal runtime tests. Use
     `container_exec([...])` only when the test must avoid a shell, such as

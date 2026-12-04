@@ -1,3 +1,5 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
 """Shared utilities for Azure Linux MCP servers.
 
 Provides common helpers for URL validation, SSRF guards, output handling,
@@ -11,8 +13,11 @@ import re
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
+
+if TYPE_CHECKING:
+    from urllib.parse import ParseResult
 
 # Return type for all MCP tools — values may be str, int, list, or None.
 StatusDict = dict[str, Any]
@@ -29,7 +34,7 @@ except ImportError:
     sys.exit(1)
 
 try:
-    from mcp.server.fastmcp import FastMCP  # noqa: F401 — re-exported
+    from mcp.server import MCPServer  # noqa: F401 - re-exported for MCP entrypoints
 except ImportError:
     sys.stderr.write("\n" + "=" * 60 + "\n")
     sys.stderr.write("  MISSING DEPENDENCY: 'mcp' package not found\n")
@@ -99,7 +104,7 @@ def validate_base_url(base_url: str) -> tuple[str, str | None]:
     return normalized, None
 
 
-def effective_port(parsed) -> int | None:
+def effective_port(parsed: ParseResult) -> int | None:
     """Return the effective port for a parsed URL (explicit or scheme default)."""
     if parsed.port is not None:
         return parsed.port
@@ -158,7 +163,7 @@ def write_output(
     If the output is small (<= INLINE_THRESHOLD_BYTES), the content is
     included inline so the agent doesn't need a follow-up read_file call.
     """
-    os.makedirs(output_dir, exist_ok=True)
+    Path(output_dir).mkdir(parents=True, exist_ok=True)
     fd, out_path = tempfile.mkstemp(prefix=prefix, dir=output_dir)
     with os.fdopen(fd, "w") as f:
         f.write(text)

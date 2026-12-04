@@ -1,15 +1,19 @@
-# SPDX-License-Identifier: MIT
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
 """VM disk inspection via libguestfs CLI tools."""
 
 from __future__ import annotations
 
 import logging
 import xml.etree.ElementTree as ET
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .extract import _guestfs_env, _run
 from .tools import NativeTool
 from .types import DiskInfo, PartitionInfo
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = logging.getLogger(__name__)
 

@@ -1,8 +1,12 @@
-"""Compute the render set: components flagged by `azldev component changed`
-plus components whose spec tree was touched directly in the PR.
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+"""Compute the render set for changed components.
 
-Emits one component name per line on stdout (azldev dedupes internally).
+Include components flagged by `azldev component changed` and components whose
+spec tree was touched directly in the PR. Emit one component name per line on
+stdout (azldev dedupes internally).
 """
+from __future__ import annotations
 
 import argparse
 import json
@@ -53,7 +57,7 @@ def from_specs_diff(path: Path, specs_dir: Path, renderable: set[str]) -> list[s
         if not line.startswith(prefix):
             continue
         parts = line[len(prefix) :].split("/", 2)
-        if len(parts) >= 2 and parts[1]:
+        if len(parts) >= 2 and parts[1]:  # noqa: PLR2004 - layout is prefix/component
             name = parts[1]
             if name in renderable:
                 out.append(name)
@@ -61,6 +65,7 @@ def from_specs_diff(path: Path, specs_dir: Path, renderable: set[str]) -> list[s
 
 
 def main() -> None:
+    """Print components whose rendered specs need regeneration."""
     p = argparse.ArgumentParser()
     p.add_argument("--changed-components-file", type=Path, required=True)
     p.add_argument("--specs-diff-file", type=Path, required=True)

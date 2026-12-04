@@ -14,10 +14,13 @@ wsl); it skips for VM images, which ship a provisioned raw disk.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +30,7 @@ _BYTES_PER_MB = 1024 * 1024
 # the default. Caps catch gross regressions, not normal growth.
 _INSTALLED_CAP_MB: dict[str, int] = {
     "container-base": 400,
-    "vm-base": 2048,
+    "1p-vm-base-gen2": 2048,
     "wsl": 800,
 }
 _INSTALLED_CAP_DEFAULT_MB = 2048
@@ -40,13 +43,17 @@ _ARTIFACT_CAP_MB: dict[str, int] = {
 }
 _ARTIFACT_CAP_DEFAULT_MB = 300
 
+# The PyTorch container is a special case outside image family limits due to
+# GPU drivers.
+_PYTORCH_ARTIFACT_CAP_MB = 4 * 1024
+
 _TARBALL_IMAGE_TYPES = frozenset({"container", "wsl"})
 
 _LARGEST_PACKAGES_TO_LOG = 15
 
 
 def _family_of(image_name: str, known: Iterable[str]) -> str | None:
-    """Map an ``--image-name`` to its family (e.g. ``container-base-dev`` → ``container-base``)."""
+    """Map an ``--image-name`` to its family, including optional suffixed variants."""
     for family in known:
         if image_name == family or image_name.startswith(family + "-"):
             return family
@@ -60,6 +67,8 @@ def _installed_cap_bytes(image_name: str) -> int:
 
 
 def _artifact_cap_bytes(image_name: str) -> int:
+    if image_name == "container-pytorch":
+        return _PYTORCH_ARTIFACT_CAP_MB * _BYTES_PER_MB
     family = _family_of(image_name, _ARTIFACT_CAP_MB)
     cap_mb = _ARTIFACT_CAP_MB.get(family, _ARTIFACT_CAP_DEFAULT_MB) if family else _ARTIFACT_CAP_DEFAULT_MB
     return cap_mb * _BYTES_PER_MB

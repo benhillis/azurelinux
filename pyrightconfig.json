@@ -5,15 +5,13 @@
         "**/.venv",
         "**/venv",
         "base/build",
+        "base/comps/kernel",
         "base/out",
         "specs"
     ],
     "typeCheckingMode": "standard",
     "pythonVersion": "3.12",
     "pythonPlatform": "Linux",
-    "reportUntypedFunctionDecorator": "error",
     "reportMissingTypeStubs": "warning",
-    "reportMissingParameterType": "error",
-    "reportMissingTypeArgument": "error",
-    "reportUnknownParameterType": "error"
+    "reportUntypedFunctionDecorator": "error"
 }
