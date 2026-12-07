@@ -1,6 +1,7 @@
 # Managed by azldev component update. Do not edit manually.
 version = 1
 import-commit = '751552b68f2399f0e6569d1c00c731843788a195'
-upstream-commit = '751552b68f2399f0e6569d1c00c731843788a195'
-input-fingerprint = 'sha256:9cb384845c4f6b8458a6e97d93f57963e1712a8aba2aa96c991a4d1820ec0c15'
-resolution-input-hash = 'sha256:466421704711c4fd3c71f0b2ed715a0e61d49e3e26f3a2637fee755795849c8e'
+upstream-commit = '108bbf62423f5af79ebae4f2c6c0b909fddcc60a'
+manual-bump = 2
+input-fingerprint = 'sha256:1ab9a760a59838723b7ccf7d75ac87a442bba6364f20af0cd938ddf405d1fc5d'
+resolution-input-hash = 'sha256:ee2b4b2a7474232699f7ef1461160019159849dcc0daf2dcff1aabf35416ecec'

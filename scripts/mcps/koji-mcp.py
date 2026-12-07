@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
 """Koji MCP Server.
 
 Exposes tools for setting a Koji base URL and fetching pages/logs relative
@@ -17,16 +19,18 @@ as many pages/logs as needed without bothering the user again.
 
 from __future__ import annotations
 
+import http.client
 import os
 import ssl
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from threading import Lock
 from urllib.parse import urlparse
 
 from _mcp_utils import (
-    FastMCP,
+    MCPServer,
     StatusDict,
     check_ssrf,
     load_env,
@@ -34,7 +38,11 @@ from _mcp_utils import (
     write_output,
 )
 
-mcp = FastMCP("koji")
+mcp = MCPServer("koji")
+
+# MCP 2 runs synchronous tools in worker threads. Preserve the serialized
+# state and filesystem access that these tools relied on under MCP 1.
+_tool_lock = Lock()
 
 # Load .env config — may set KOJI_BASE_URL and KOJI_INSECURE_URLS
 load_env()
@@ -75,7 +83,7 @@ if _insecure_urls:
     )
 
 
-def _add_status(result: StatusDict, full: bool) -> StatusDict:
+def _add_status(result: StatusDict, *, full: bool) -> StatusDict:
     """Build a snapshot of the MCP server's current state."""
     status = {
         "default_base_url": _base_url,
@@ -101,7 +109,8 @@ def koji_status() -> StatusDict:
     This returns a snapshot of the current state of the MCP server, including
     the URL configuration.
     """
-    return _add_status({}, full=True)
+    with _tool_lock:
+        return _add_status({}, full=True)
 
 
 @mcp.tool()
@@ -115,15 +124,16 @@ def set_koji_url(base_url: str) -> StatusDict:
     KOJI_BASE_URL environment variable, but the tool will still
     allow resetting it at runtime.
     """
-    global _base_url
-    old_url = _base_url
-    normalized, err = validate_base_url(base_url)
-    if err:
-        return _add_status({"error": err}, full=False)
+    global _base_url  # noqa: PLW0603 - lock-protected process-wide MCP configuration
+    with _tool_lock:
+        old_url = _base_url
+        normalized, err = validate_base_url(base_url)
+        if err:
+            return _add_status({"error": err}, full=False)
 
-    _base_url = normalized
+        _base_url = normalized
 
-    return _add_status({"old_url": old_url}, full=False)
+        return _add_status({"old_url": old_url}, full=False)
 
 
 @mcp.tool()
@@ -137,90 +147,106 @@ def koji_allow_insecure(override_base_url: str | None = None) -> StatusDict:
     DO NOT call this tool without first confirming with the user that they want to allow insecure connections, and
     that they understand the security implications.
     """
-    if override_base_url:
-        url, err = validate_base_url(override_base_url)
-        if err:
-            return _add_status({"error": err}, full=False)
-    else:
-        url = _base_url
+    with _tool_lock:
+        if override_base_url:
+            url, err = validate_base_url(override_base_url)
+            if err:
+                return _add_status({"error": err}, full=False)
+        else:
+            url = _base_url
 
-    if not url:
-        return _add_status(
-            {"error": "No Koji URL available. Pass override_base_url or call set_koji_url first."},
-            full=False,
-        )
+        if not url:
+            return _add_status(
+                {"error": "No Koji URL available. Pass override_base_url or call set_koji_url first."},
+                full=False,
+            )
 
-    if url not in _ssl_errors_seen:
-        return _add_status(
-            {
-                "error": (
-                    "Cannot enable insecure mode — no SSL error has been "
-                    f"observed for {url}. Call koji_fetch first; if it "
-                    "fails with a certificate error, then call this tool."
-                )
-            },
-            full=False,
-        )
+        if url not in _ssl_errors_seen:
+            return _add_status(
+                {
+                    "error": (
+                        "Cannot enable insecure mode — no SSL error has been "
+                        f"observed for {url}. Call koji_fetch first; if it "
+                        "fails with a certificate error, then call this tool."
+                    )
+                },
+                full=False,
+            )
 
-    _insecure_urls.add(url)
-    return _add_status({"allowed_url": url}, full=True)
+        _insecure_urls.add(url)
+        return _add_status({"allowed_url": url}, full=True)
 
 
-@mcp.tool()
-def koji_fetch(path: str, override_base_url: str | None = None) -> StatusDict:
-    """Fetch a page or log from Koji.
-
-    `path` is appended to the base URL. The base URL is resolved as: `override_base_url` if provided, otherwise the
-    default set via set_koji_url. At least one must be available.
-    Examples of `path`:
-    - /koji/taskinfo?taskID=3307
-    - /koji/getfile?taskID=6059&volume=DEFAULT&name=build.log&offset=-4000
-
-    The tool will automatically handle large files by writing them to disk.
-    Agents can then use read_file, grep_search, shell(tail), shell(head), shell(grep) etc. to inspect specific parts
-    without bloating the LLM context.
-    """
+def _resolve_fetch_url(
+    path: str,
+    override_base_url: str | None,
+) -> tuple[str, str, StatusDict | None]:
+    """Resolve and validate the base and request URLs for a fetch."""
     if override_base_url:
         base, err = validate_base_url(override_base_url)
         if err:
-            return _add_status({"error": err}, full=False)
+            return "", "", _add_status({"error": err}, full=False)
     else:
         base = _base_url
 
     if not base:
-        return _add_status(
-            {"error": "No Koji URL available. Pass override_base_url or call set_koji_url first."},
-            full=False,
-        )
-
+        error = "No Koji URL available. Pass override_base_url or call set_koji_url first."
+        return "", "", _add_status({"error": error}, full=False)
     if not path.startswith("/"):
-        return _add_status({"error": "path must start with '/'"}, full=False)
+        return "", "", _add_status({"error": "path must start with '/'"}, full=False)
 
     url = base + path
-
-    # Guard against SSRF via URL authority tricks (e.g. path="@evil.com/..." or ":8080/...")
     ssrf_err = check_ssrf(base, url)
     if ssrf_err:
-        return _add_status({"error": ssrf_err}, full=False)
+        return "", "", _add_status({"error": ssrf_err}, full=False)
+    return base, url, None
 
-    parsed_url = urlparse(url)
 
-    # SSL: verify certs by default, only disable if the user explicitly opted in
-    ssl_ctx = None
-    if parsed_url.scheme == "https" and base in _insecure_urls:
-        ssl_ctx = ssl.create_default_context()
-        ssl_ctx.check_hostname = False
-        ssl_ctx.verify_mode = ssl.CERT_NONE
+def _ssl_context(url: str, base: str) -> ssl.SSLContext | None:
+    """Build an insecure SSL context only for an explicitly approved URL."""
+    if urlparse(url).scheme != "https" or base not in _insecure_urls:
+        return None
 
-    req = urllib.request.Request(url, headers={"User-Agent": "koji-mcp/1.0"})
+    ssl_ctx = ssl.create_default_context()
+    ssl_ctx.check_hostname = False
+    ssl_ctx.verify_mode = ssl.CERT_NONE
+    return ssl_ctx
+
+
+def _connection_error(url: str, error: object) -> StatusDict:
+    """Return the standard Koji connectivity error."""
+    return _add_status(
+        {
+            "error": (
+                f"can't fetch {url}: {error}. "
+                "NOTE: Koji is typically only accessible via a secure connection "
+                "(e.g., VPN or corporate network). If you are seeing connection "
+                "errors or timeouts, please verify that you are connected to the "
+                "appropriate network before retrying."
+            )
+        },
+        full=False,
+    )
+
+
+def _fetch_url(
+    req: urllib.request.Request,
+    ssl_ctx: ssl.SSLContext | None,
+    base: str,
+    url: str,
+) -> tuple[bytes, StatusDict | None]:
+    """Fetch a validated Koji URL and translate expected failures."""
     try:
-        with urllib.request.urlopen(req, context=ssl_ctx, timeout=10) as resp:
-            data = resp.read()
+        with urllib.request.urlopen(  # noqa: S310 - Request URL was validated above.
+            req,
+            context=ssl_ctx,
+            timeout=10,
+        ) as resp:
+            return resp.read(), None
     except urllib.error.URLError as e:
-        # urllib wraps SSL errors inside URLError.reason
         if isinstance(e.reason, (ssl.SSLCertVerificationError, ssl.SSLError)):
             _ssl_errors_seen.add(base)
-            return _add_status(
+            return b"", _add_status(
                 {
                     "error": (
                         f"SSL certificate verification failed for {url}: "
@@ -242,39 +268,45 @@ def koji_fetch(path: str, override_base_url: str | None = None) -> StatusDict:
                 },
                 full=False,
             )
-        return _add_status(
-            {
-                "error": (
-                    f"can't fetch {url}: {e}. "
-                    "NOTE: Koji is typically only accessible via a secure connection "
-                    "(e.g., VPN or corporate network). If you are seeing connection "
-                    "errors or timeouts, please verify that you are connected to the "
-                    "appropriate network before retrying."
-                )
-            },
-            full=False,
-        )
-    except Exception as e:
-        return _add_status(
-            {
-                "error": (
-                    f"can't fetch {url}: {e}. "
-                    "NOTE: Koji is typically only accessible via a secure connection "
-                    "(e.g., VPN or corporate network). If you are seeing connection "
-                    "errors or timeouts, please verify that you are connected to the "
-                    "appropriate network before retrying."
-                )
-            },
-            full=False,
-        )
+        return b"", _connection_error(url, e)
+    except (http.client.HTTPException, OSError, ValueError) as e:
+        return b"", _connection_error(url, e)
 
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError:
-        text = data.decode("latin-1")
 
-    output = write_output(text, output_dir=_output_dir, prefix="koji_")
-    return _add_status({"output": output}, full=False)
+@mcp.tool()
+def koji_fetch(path: str, override_base_url: str | None = None) -> StatusDict:
+    """Fetch a page or log from Koji.
+
+    `path` is appended to the base URL. The base URL is resolved as: `override_base_url` if provided, otherwise the
+    default set via set_koji_url. At least one must be available.
+    Examples of `path`:
+    - /koji/taskinfo?taskID=3307
+    - /koji/getfile?taskID=6059&volume=DEFAULT&name=build.log&offset=-4000
+
+    The tool will automatically handle large files by writing them to disk.
+    Agents can then use read_file, grep_search, shell(tail), shell(head), shell(grep) etc. to inspect specific parts
+    without bloating the LLM context.
+    """
+    with _tool_lock:
+        base, url, request_error = _resolve_fetch_url(path, override_base_url)
+        if request_error is not None:
+            return request_error
+
+        req = urllib.request.Request(  # noqa: S310 - URL passed validate_base_url and check_ssrf.
+            url,
+            headers={"User-Agent": "koji-mcp/1.0"},
+        )
+        data, fetch_error = _fetch_url(req, _ssl_context(url, base), base, url)
+        if fetch_error is not None:
+            return fetch_error
+
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            text = data.decode("latin-1")
+
+        output = write_output(text, output_dir=_output_dir, prefix="koji_")
+        return _add_status({"output": output}, full=False)
 
 
 @mcp.tool()
@@ -284,18 +316,19 @@ def koji_cleanup() -> StatusDict:
     Call this to reclaim disk space after a triage session, or when
     starting a fresh investigation.
     """
-    if not _output_dir.is_dir():
-        return _add_status({"files_removed": 0}, full=False)
+    with _tool_lock:
+        if not _output_dir.is_dir():
+            return _add_status({"files_removed": 0}, full=False)
 
-    count = 0
-    total_bytes = 0
-    for entry in os.scandir(_output_dir):
-        if entry.is_file():
-            total_bytes += entry.stat().st_size
-            Path(entry.path).unlink()
-            count += 1
+        count = 0
+        total_bytes = 0
+        for entry in os.scandir(_output_dir):
+            if entry.is_file():
+                total_bytes += entry.stat().st_size
+                Path(entry.path).unlink()
+                count += 1
 
-    return _add_status({"files_removed": count, "bytes_reclaimed": total_bytes}, full=False)
+        return _add_status({"files_removed": count, "bytes_reclaimed": total_bytes}, full=False)
 
 
 if __name__ == "__main__":

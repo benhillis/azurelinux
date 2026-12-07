@@ -121,11 +121,63 @@ PR. Concretely:
 
 ### Validating your commits
 
-Before pushing, validate each commit, not just the tip of the branch. CI enforces that
+Before pushing, validate each commit, not just the tip of the branch. CI checks the
+Conventional Commit header of every commit in a pull request. It also enforces that
 rendered specs match the committed state, so re-render any components you touched.
 For changes that affect RPM output, build and smoke-test the result. Pure documentation
 or metadata changes don't require a rebuild. See the [`README.md`](README.md) for
 `azldev` commands.
+
+**Base promotions are an exception to metadata-only changes:** adding a component
+to the Base publishing list must also select it for an official build. Otherwise
+its existing RPMs are not republished. See
+[Package publishing channels](DEVELOPING.md#package-publishing-channels) for the
+explicit bump workflow and publication verification.
+
+Commit-message and TOML checks are managed by pre-commit. Install it and run the
+file-oriented checks used by CI:
+
+```bash
+python3 -m pip install -r scripts/ci/pre-commit/requirements.txt
+pre-commit run --all-files
+```
+
+Run `pre-commit install` to check files and commit messages automatically. Temporary
+`fixup!`, `squash!`, and `amend!` commits are accepted by the local commit-message hook
+to support review workflows, but CI rejects them from the final pull request history.
+
+CI checks every commit in the pull request automatically. After folding any temporary
+review commits into the final logical changes, you can run the same strict check locally
+before requesting approval:
+
+```bash
+pre-commit run commitizen-branch \
+  --hook-stage pre-push \
+  --from-ref origin/4.0 \
+  --to-ref HEAD
+```
+
+### Copilot review before human review
+
+Before requesting human review, make sure the pull request is a mature change
+that you are willing to stand behind. Opening the pull request as a draft and
+using Copilot review to refine it is encouraged, but not required; contributors
+may perform equivalent review and refinement locally.
+
+If Copilot reviews the pull request, triage every actionable Copilot review
+thread before marking the pull request ready for review or directly requesting
+human review:
+
+- If the comment identifies an issue, make the appropriate change and reply with a
+  brief explanation of the resolution before resolving the thread.
+- If no change is appropriate, explain why. Resolve the thread only when the concern
+  has been conclusively addressed.
+- If the comment requires human judgment or warrants additional scrutiny, leave the
+  thread open and explicitly call it out for the human reviewer.
+
+Marking a pull request **ready for review** signals that the author considers the
+change mature. Any remaining unresolved Copilot comments should clearly state what
+human input is needed.
 
 ### Responding to review feedback
 

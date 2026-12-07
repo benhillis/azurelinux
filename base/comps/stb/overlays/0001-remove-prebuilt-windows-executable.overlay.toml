@@ -1,0 +1,16 @@
+# Drop the prebuilt Win32 demo executable checked into the oversampling test
+# directory. It is a compiled artifact, not source: %build compiles the
+# tests/Makefile "will it compile" targets and %check runs
+# ./tests/image_write_test, neither of which references tests/oversample, and
+# nothing under tests/oversample is shipped in a binary RPM. The rest of the
+# directory (README.md, main.c, stb_wingraph.h and the MSVC project files) is
+# kept, so the documentation reference in stb_truetype.h stays valid.
+[metadata]
+category = "azl-pruning"
+upstream-status = "inapplicable"
+
+[[overlays]]
+description = "Remove the prebuilt Win32 demo executable from the oversampling test directory"
+type = "file-remove"
+archive = "stb-2c980bb59875b0d32144a71867fbdebb2f77cd20.tar.gz"
+file = "tests/oversample/oversample.exe"
