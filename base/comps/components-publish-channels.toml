@@ -1296,6 +1296,7 @@ components = [
     "openssl-fips-provider",
     "openssl-pkcs11",
     "opentest4j",
+    "openvmm",
     "openvswitch",
     "openwsman",
     "openxr",
